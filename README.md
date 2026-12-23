@@ -9,7 +9,7 @@ Interactive dashboard showing US labor market data from the Bureau of Labor Stat
 
 ## Features
 
-Shows national totals for employment, unemployment, participation, and wages. Also breaks down employment and wages by the 11 BLS supersectors. You can filter by date range and select which sectors to compare.
+Shows national totals for employment, unemployment, participation, and wages. Also breaks down employment and wages by the 11 BLS supersectors. It opens on the last 10 years, with an option to show all available history (back to 1939 for employment). You can filter by date range and select which sectors to compare.
 
 ## Data
 

@@ -134,11 +134,19 @@ with st.sidebar:
     
     st.header("Controls")
     
+    history = st.radio("History", ["Last 10 years", "All available"], horizontal=True)
+    
+    if history == "All available":
+        slider_min = min_date
+        st.caption("Employment starts in 1939, unemployment and participation in 1948, wages in 2006.")
+    else:
+        slider_min = max(min_date, (df["date"].max() - pd.DateOffset(years=10)).date())
+    
     date_range = st.slider(
         "Date Range",
-        min_value=min_date,
+        min_value=slider_min,
         max_value=max_date,
-        value=(min_date, max_date),
+        value=(slider_min, max_date),
         format="MMM YYYY"
     )
 
@@ -193,6 +201,12 @@ def get_metric(col):
     return vals.iloc[-1], vals.iloc[-1] - vals.iloc[0]
 
 
+def has_wages(sector):
+    # govt has no wage series, and the others only go back to 2006
+    col = SECTORS[sector]["wage"]
+    return col in filtered.columns and filtered[col].notna().any()
+
+
 # national totals
 st.markdown("---")
 st.subheader("National Totals")
@@ -232,7 +246,7 @@ if selected:
             st.metric("Combined Employment", "N/A")
     
     with s2:
-        sectors_with_wages = [s for s in selected if SECTORS[s]["wage"] and SECTORS[s]["wage"] in filtered.columns]
+        sectors_with_wages = [s for s in selected if has_wages(s)]
         
         if sectors_with_wages and len(filtered) >= 2:
             wage_cols = [SECTORS[s]["wage"] for s in sectors_with_wages]
@@ -241,7 +255,7 @@ if selected:
             # weighted avg so bigger sectors count more
             weighted_sum = sum(filtered[w] * filtered[e] for w, e in zip(wage_cols, emp_cols))
             total_emp = filtered[emp_cols].sum(axis=1)
-            weighted_avg = weighted_sum / total_emp
+            weighted_avg = (weighted_sum / total_emp).dropna()
             
             latest = weighted_avg.iloc[-1]
             change = latest - weighted_avg.iloc[0]
@@ -347,7 +361,7 @@ with tab3:
     if not selected:
         st.info("Pick some sectors from the sidebar")
     else:
-        with_wages = [s for s in selected if SECTORS[s]["wage"] and SECTORS[s]["wage"] in filtered.columns]
+        with_wages = [s for s in selected if has_wages(s)]
         without_wages = [s for s in selected if s not in with_wages]
         
         if without_wages:

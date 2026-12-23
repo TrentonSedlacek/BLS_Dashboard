@@ -10,6 +10,7 @@ import os
 
 API_URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
 OUTPUT_FILE = "data/bls_data.csv"
+FIRST_YEAR = 1939  # earliest year BLS has for these series
 
 # series IDs from BLS
 # employment ones end in 01, wages end in 03
@@ -121,7 +122,15 @@ def main():
     os.makedirs("data", exist_ok=True)
     
     current_year = datetime.now().year
-    start_year = current_year - 9
+    have_file = os.path.exists(OUTPUT_FILE)
+    
+    # public API allows 10 years per request and 25 requests a day, a key allows 20 years and 500
+    # so without a key only refresh the last 10 years and keep the older rows already saved
+    years_per_request = 20 if api_key else 10
+    if api_key or not have_file:
+        start_year = FIRST_YEAR
+    else:
+        start_year = current_year - 9
     
     print(f"Pulling data from {start_year} to {current_year}...")
     
@@ -130,23 +139,25 @@ def main():
     chunks = [all_series[i:i+20] for i in range(0, len(all_series), 20)]
     
     dataframes = []
-    for i, chunk in enumerate(chunks):
-        print(f"  Chunk {i+1}/{len(chunks)}...")
-        response = fetch_from_bls(chunk, start_year, current_year, api_key)
-        df = parse_response(response)
-        if not df.empty:
-            dataframes.append(df)
+    for year in range(start_year, current_year + 1, years_per_request):
+        end_year = min(year + years_per_request - 1, current_year)
+        for i, chunk in enumerate(chunks):
+            print(f"  {year}-{end_year} chunk {i+1}/{len(chunks)}...")
+            response = fetch_from_bls(chunk, year, end_year, api_key)
+            df = parse_response(response)
+            if not df.empty:
+                dataframes.append(df)
     
     if not dataframes:
         print("No data collected!")
         return
     
-    # merge chunks together
-    result = dataframes[0]
-    for df in dataframes[1:]:
-        result = result.merge(df, on="date", how="outer")
+    # saved data goes last so new values win and anything not pulled is kept
+    if have_file:
+        dataframes.append(pd.read_csv(OUTPUT_FILE, parse_dates=["date"]))
     
-    result = result.sort_values("date").reset_index(drop=True)
+    result = pd.concat(dataframes).groupby("date").first().reset_index()
+    result = result[["date"] + [c for c in SERIES.values() if c in result.columns]]
     result.to_csv(OUTPUT_FILE, index=False)
     
     print(f"\nSaved {len(result)} rows to {OUTPUT_FILE}")
