@@ -10,7 +10,7 @@ import os
 
 st.set_page_config(page_title="BLS Dashboard", layout="wide")
 
-# LinkedIn badge function  <-- ADD THIS FUNCTION
+# LinkedIn badge for the sidebar
 def linkedin_badge():
     return """
     <div style="
@@ -128,8 +128,7 @@ max_date = df["date"].max().date()
 
 # sidebar stuff
 with st.sidebar:
-    # LinkedIn Badge at the top  <-- ADD THIS
-    components.html(linkedin_badge(), height=250)
+    components.html(linkedin_badge(), height=300)
     st.markdown("---")
     
     st.header("Controls")
@@ -143,9 +142,14 @@ with st.sidebar:
     )
 
 # date filter
-mask = (df["date"].dt.date >= date_range[0]) & (df["date"].dt.date <= date_range[1])
+# slider moves by day but only shows month/year, so snap the start to the 1st
+start_date = date_range[0].replace(day=1)
+mask = (df["date"].dt.date >= start_date) & (df["date"].dt.date <= date_range[1])
 filtered = df[mask].copy()
 filtered_max = filtered["date"].max().date()
+
+# yoy growth uses the full data so the first 12 months of the range arent blank
+yoy = df.drop(columns="date").pct_change(12, fill_method=None)[mask] * 100
 
 with st.sidebar:
     st.markdown("---")
@@ -316,16 +320,16 @@ with tab2:
         st.plotly_chart(fig, use_container_width=True)
         
         # yoy growth
-        if len(filtered) >= 12:
+        emp_cols = [SECTORS[s]["emp"] for s in selected if SECTORS[s]["emp"] in filtered.columns]
+        if yoy[emp_cols].notna().any(axis=None):
             st.subheader("Year over Year Growth")
             fig = go.Figure()
             
             for sec in selected:
                 col = SECTORS[sec]["emp"]
                 if col in filtered.columns:
-                    growth = filtered[col].pct_change(12) * 100
                     fig.add_trace(go.Scatter(
-                        x=filtered["date"], y=growth,
+                        x=filtered["date"], y=yoy[col],
                         name=SECTORS[sec]["label"], mode="lines"
                     ))
             
@@ -334,7 +338,7 @@ with tab2:
                 hovermode="x unified", legend=dict(orientation="h", y=-0.15)
             )
             fig.add_hline(y=0, line_dash="dash", line_color="gray")
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, use_container_width=True, key="emp_yoy")
 
 with tab3:
     st.header("Sector Wages Comparison")
@@ -366,15 +370,15 @@ with tab3:
             )
             st.plotly_chart(fig, use_container_width=True)
             
-            if len(filtered) >= 12:
+            wage_cols = [SECTORS[s]["wage"] for s in with_wages]
+            if yoy[wage_cols].notna().any(axis=None):
                 st.subheader("Year over Year Wage Growth")
                 fig = go.Figure()
                 
                 for sec in with_wages:
                     col = SECTORS[sec]["wage"]
-                    growth = filtered[col].pct_change(12) * 100
                     fig.add_trace(go.Scatter(
-                        x=filtered["date"], y=growth,
+                        x=filtered["date"], y=yoy[col],
                         name=SECTORS[sec]["label"], mode="lines"
                     ))
                 
@@ -383,7 +387,7 @@ with tab3:
                     hovermode="x unified", legend=dict(orientation="h", y=-0.15)
                 )
                 fig.add_hline(y=0, line_dash="dash", line_color="gray")
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, use_container_width=True, key="wage_yoy")
         else:
             st.info("None of the selected sectors have wage data")
 
