@@ -110,15 +110,15 @@ COLUMN_LABELS = {
     "otherservices_wage": "Other Services Wage ($)",
 }
 
+DATA_FILE = "data/bls_data.csv"
+
 @st.cache_data
-def load_data():
-    path = "data/bls_data.csv"
-    if not os.path.exists(path):
-        return None
-    df = pd.read_csv(path, parse_dates=["date"])
+def load_data(modified):
+    # modified is the file time, so the cache reloads when the data updates
+    df = pd.read_csv(DATA_FILE, parse_dates=["date"])
     return df.sort_values("date")
 
-df = load_data()
+df = load_data(os.path.getmtime(DATA_FILE)) if os.path.exists(DATA_FILE) else None
 
 if df is None or df.empty:
     st.error("No data found. Run collect_data.py first.")
