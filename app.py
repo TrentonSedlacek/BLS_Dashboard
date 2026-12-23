@@ -37,11 +37,12 @@ def linkedin_badge():
         ">TS</div>
         <h3 style="margin: 0 0 4px 0; font-size: 16px; color: #000;">Trenton Sedlacek</h3>
         <p style="margin: 0 0 8px 0; font-size: 12px; color: #666; line-height: 1.4;">
-            M.S. Biostatistics Candidate<br>
-            University of Nebraska Medical Center
+            Data Scientist and Epidemiologist<br>
+            Nebraska DHHS
         </p>
         <p style="margin: 0 0 12px 0; font-size: 11px; color: #888;">
-            Nebraska DHHS | Statistics • R • Python
+            M.S. Biostatistics, UNMC<br>
+            Statistics • R • Python
         </p>
         <a href="https://www.linkedin.com/in/trentonsedlacek" target="_blank" style="
             display: inline-flex;
